@@ -2,25 +2,29 @@ name: Build Kernel - BakaSU
 
 on:
   workflow_dispatch:
+    inputs:
+      device:
+        description: "Select device"
+        required: true
+        default: xz2c_dcm
+        type: choice
+        options:
+          - xz2c_dcm
+          - xz2c
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
+      DEVICE_CONFIG: ${{ inputs.device == 'xz2c_dcm' && 'tama_apollo_kddi_defconfig' || 'tama_apollo_defconfig' }}
       CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
       CCACHE_NOHASHDIR: "true"
       CCACHE_HARDLINK: "true"
-      CCACHE_DIR: /home/runner/.ccache_${{ matrix.devices.name }}
+      CCACHE_DIR: /home/runner/.ccache_${{ inputs.device }}
       CCACHE_MAXSIZE: 8G
-    strategy:
-      fail-fast: false
-      matrix:
-        devices:
-          - name: xz2c_dcm
-            config: tama_apollo_kddi_defconfig
-          # - name: xz2c
-          #   config: tama_apollo_defconfig
-    name: Build Kernel for ${{ matrix.devices.name }}
+    name: Build Kernel for ${{ inputs.device }}
     steps:
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
@@ -33,15 +37,15 @@ jobs:
           remove-codeql: "true"
 
       - name: Install Package
-        run: sudo apt update && sudo apt install -y p7zip-full git ccache
+        run: sudo apt update && sudo apt install -y p7zip-full git ccache zip
 
       - name: Restore ccache
         uses: actions/cache@v5
         with:
-          path: /home/runner/.ccache_${{ matrix.devices.name }}
-          key: ccache-${{ runner.os }}-${{ github.ref }}-${{ matrix.devices.name }}
+          path: /home/runner/.ccache_${{ inputs.device }}
+          key: ccache-${{ runner.os }}-${{ github.ref }}-${{ inputs.device }}
           restore-keys: |
-            ccache-${{ runner.os }}-${{ matrix.devices.name }}-
+            ccache-${{ runner.os }}-${{ inputs.device }}-
             ccache-${{ runner.os }}-
 
       - uses: actions/checkout@v6
@@ -87,36 +91,36 @@ jobs:
       - name: Add Kernel Build Configuration Settings
         working-directory: kernel/arch/arm64/configs
         run: |
-          echo "CONFIG_KSU=y" >> ./${{ matrix.devices.config }}
+          echo "CONFIG_KSU=y" >> ./${{ env.DEVICE_CONFIG }}
 
           #Resuki hook
-          echo "CONFIG_KSU_MANUAL_HOOK=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KALLSYMS=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KALLSYMS_ALL=y" >> ./${{ matrix.devices.config }}
+          echo "CONFIG_KSU_MANUAL_HOOK=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KALLSYMS=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KALLSYMS_ALL=y" >> ./${{ env.DEVICE_CONFIG }}
 
           # Add SUSFS configuration settings
-          echo "CONFIG_KSU_SUSFS=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./${{ matrix.devices.config }}
+          echo "CONFIG_KSU_SUSFS=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./${{ env.DEVICE_CONFIG }}
 
           # Add BBR
-          echo "CONFIG_TCP_CONG_ADVANCED=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_TCP_CONG_BBR=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_NET_SCH_FQ=y" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_TCP_CONG_BIC=n" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_TCP_CONG_CUBIC=n" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_TCP_CONG_WESTWOOD=n" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_TCP_CONG_HTCP=n" >> ./${{ matrix.devices.config }}
-          echo "CONFIG_DEFAULT_TCP_CONG=bbr" >> ./${{ matrix.devices.config }}
+          echo "CONFIG_TCP_CONG_ADVANCED=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_TCP_CONG_BBR=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_NET_SCH_FQ=y" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_TCP_CONG_BIC=n" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_TCP_CONG_CUBIC=n" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_TCP_CONG_WESTWOOD=n" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_TCP_CONG_HTCP=n" >> ./${{ env.DEVICE_CONFIG }}
+          echo "CONFIG_DEFAULT_TCP_CONG=bbr" >> ./${{ env.DEVICE_CONFIG }}
 
-      - name: Build Kernel for ${{ matrix.devices.name }}
+      - name: Build Kernel for ${{ inputs.device }}
         working-directory: kernel
         env:
           args: |+
@@ -124,22 +128,39 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- CC=clang LD=ld.lld
             HOSTLD=ld.lld O=out KCFLAGS+=-O2 KCFLAGS_PERF+=-O3
         run: |
-          export KBUILD_BUILD_TIMESTAMP="Fri Sep 22 20:30:00 IST 2023"
-          export SOURCE_DATE_EPOCH=1695391800
-          export KBUILD_BUILD_USER="builder"
-          export KBUILD_BUILD_HOST="localhost"
+          export KBUILD_BUILD_TIMESTAMP=$(date)
 
           export PATH=/usr/lib/ccache:$GITHUB_WORKSPACE/toolchain/bin:$PATH
-          make -j2 ${args} ${{ matrix.devices.config }} all
+          make -j2 ${args} ${{ env.DEVICE_CONFIG }} all
 
       - name: Make AnyKernel3
         run: |
           ls $GITHUB_WORKSPACE/kernel/out/arch/arm64/boot/
           cp $GITHUB_WORKSPACE/kernel/out/arch/arm64/boot/Image $GITHUB_WORKSPACE/AnyKernel3
 
+      - name: Create flashable ZIP
+        working-directory: AnyKernel3
+        run: zip -r "$GITHUB_WORKSPACE/${{ inputs.device }}_BakaSu_${{ env.KSUVER }}.zip" .
+
       - name: Pack kernel image with AnyKernel3
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.devices.name }}_BakaSu_${{ env.KSUVER }}
+          name: ${{ inputs.device }}_BakaSu_${{ env.KSUVER }}
           path: AnyKernel3
           compression-level: 9
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: bakasu-${{ inputs.device }}-${{ github.run_number }}-${{ github.run_attempt }}
+          RELEASE_TITLE: ${{ inputs.device }} BakaSU ${{ env.KSUVER }}
+          ASSET_PATH: ${{ github.workspace }}/${{ inputs.device }}_BakaSu_${{ env.KSUVER }}.zip
+          RELEASE_NOTES: |
+            Device: ${{ inputs.device }}
+            Defconfig: ${{ env.DEVICE_CONFIG }}
+            KSU version: ${{ env.KSUVER }}
+        run: |
+          gh release create "$RELEASE_TAG" "$ASSET_PATH" \
+            --target "$GITHUB_SHA" \
+            --title "$RELEASE_TITLE" \
+            --notes "$RELEASE_NOTES"
